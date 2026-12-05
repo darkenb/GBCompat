@@ -257,6 +257,26 @@ namespace GBCompat
             }
         }
 
+        // Ours, not from 3.2.4: game 0.10.35.29642 added two locals before the PrefabDesc, so "ldloc.2; ldfld isStation" is gone.
+        public static class MegaAssemblerPatches
+        {
+            public static IEnumerable<CodeInstruction> BuildTool_Path_DeterminePreviews_Transpiler(IEnumerable<CodeInstruction> instructions)
+            {
+                FieldInfo isStation = AccessTools.Field(typeof(PrefabDesc), nameof(PrefabDesc.isStation));
+                FieldInfo isAssembler = AccessTools.Field(typeof(PrefabDesc), nameof(PrefabDesc.isAssembler));
+                var matcher = new CodeMatcher(instructions);
+                // desc.isStation -> desc.isStation | desc.isAssembler, at both places (start and end of the path)
+                for (int i = 0; i < 2; i++)
+                {
+                    matcher.MatchForward(false, Op.LdLoc, new CodeMatch(OpCodes.Ldfld, isStation));
+                    if (matcher.IsInvalid) throw new InvalidOperationException("BuildTool_Path.DeterminePreviews: isStation load " + (i + 1) + " not found");
+                    CodeInstruction load = matcher.Instruction;
+                    matcher.Advance(2).InsertAndAdvance(new CodeInstruction(load.opcode, load.operand), new CodeInstruction(OpCodes.Ldfld, isAssembler), new CodeInstruction(OpCodes.Or));
+                }
+                return matcher.InstructionEnumeration();
+            }
+        }
+
         public static class UIOptionWindowPatches
         {
             public static void UIOptionWindow_OnRevertButtonClick_Postfix(int idx)

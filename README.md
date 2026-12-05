@@ -18,6 +18,7 @@ Game version 0.10.35 changed several game methods that GenesisBook 3.2.3 patches
 - **Gamma ray receiver:** 0.10.35 settles proliferator points per catalyst item, so only the catalyst use is multiplied by 10 (GenesisBook 3.2.3 also multiplied a field that no longer exists, which broke the receiver).
 - **Starting system:** generating GenesisBook's starting star uses 0.10.35's planet generation (3.2.3 called a version of it that no longer exists).
 - **Item filter window:** GenesisBook's extra tabs get their own pages again, and the enemy drop button sits after them.
+- **Mega assemblers on belt paths:** game version 0.10.35.29642 moved a variable in the belt-path build code, so GenesisBook's patch that treats mega assemblers like stations there failed to load, and every mod patching the same method after it failed too. The patch is matched again.
 - **Settings:** "Revert all" in the settings window (new in 0.10.35) also resets GenesisBook's settings.
 - **Item grid:** the dark fog graviton lens (new in 0.10.35) moves below the other dark fog items instead of sitting among GenesisBook's items, and the full accumulator moves one slot along, as in ProjectGenesis 3.2.4.
 - **Switching games:** no error when starting or loading a game while another is open (the camera drew one more frame after the player was removed).
