@@ -27,6 +27,7 @@ namespace GBCompat
                 // for (int type = 1; type < 15; type++)
                 // match with the branch: since 0.10.35 "veinCount * 15 / 100" (underwater oil percentage) comes first
                 matcher.MatchForward(false, new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)15), Op.Bge);
+                if (matcher.IsInvalid) throw new InvalidOperationException("GenerateVeins: vein type loop limit 15 not found");
                 matcher.SetOperandAndAdvance(VeinTypeCount);
                 return matcher.InstructionEnumeration();
             }
@@ -39,8 +40,9 @@ namespace GBCompat
                 matcher.MatchForward(false, new CodeMatch(OpCodes.Ldloc_S), new CodeMatch(OpCodes.Ldc_I4_7), Op.Beq,
                     new CodeMatch(OpCodes.Ldloc_S), new CodeMatch(OpCodes.Ldloc_S),
                     new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(Vector3), "op_Addition")));
-                matcher.SetInstructionAndAdvance(new CodeInstruction(OpCodes.Nop)).SetInstructionAndAdvance(new CodeInstruction(OpCodes.Nop))
-                    .SetOpcodeAndAdvance(OpCodes.Br_S);
+                if (matcher.IsInvalid) throw new InvalidOperationException("GenerateVeins: birthPoint bias check not found");
+                matcher.SetAndAdvance(OpCodes.Nop, null).SetAndAdvance(OpCodes.Nop, null)
+                    .SetOpcodeAndAdvance(OpCodes.Br);
                 return matcher.InstructionEnumeration();
             }
 
@@ -53,9 +55,11 @@ namespace GBCompat
                 matcher.MatchForward(true,
                     new CodeMatch(OpCodes.Callvirt, AccessTools.Method(typeof(PlanetRawData), nameof(PlanetRawData.QueryHeight))),
                     new CodeMatch(ci => ci.IsStloc()));
+                if (matcher.IsInvalid) throw new InvalidOperationException("GenerateVeins: QueryHeight store not found");
 
                 CodeMatcher matcher2 = matcher.Clone();
                 matcher2.MatchForward(false, new CodeMatch(OpCodes.Ldc_I4_0), new CodeMatch(OpCodes.Stloc_S));
+                if (matcher2.IsInvalid || matcher2.Labels.Count == 0) throw new InvalidOperationException("GenerateVeins: tooClose label not found");
                 Label label = matcher2.Labels.First();
 
                 // 0.10.35+, base algorithm only: vanilla underwater oil, at most kUnderwaterOilPercentage extra oil veins
@@ -70,7 +74,9 @@ namespace GBCompat
                 {
                     // oil keeps the vanilla height checks (so the vanilla underwater oil rules apply), other veins skip them:
                     // if (eVeinType != EVeinType.Oil) goto tooClose = false;
-                    CodeInstruction ldVeinType = matcher.Clone().MatchForward(false, Op.LdLoc, new CodeMatch(OpCodes.Ldc_I4_7), Op.BneUn).Instruction;
+                    CodeMatcher veinTypeMatcher = matcher.Clone().MatchForward(false, Op.LdLoc, new CodeMatch(OpCodes.Ldc_I4_7), Op.BneUn);
+                    if (veinTypeMatcher.IsInvalid) throw new InvalidOperationException("GenerateVeins: eVeinType load not found");
+                    CodeInstruction ldVeinType = veinTypeMatcher.Instruction;
                     matcher.InsertAndAdvance(new CodeInstruction(ldVeinType.opcode, ldVeinType.operand), new CodeInstruction(OpCodes.Ldc_I4_7),
                         new CodeInstruction(OpCodes.Bne_Un, label));
                 }
@@ -82,6 +88,7 @@ namespace GBCompat
 
                 // if (planet.waterItemId == 0 || height >= planet.radius ...) data.AddVeinData(vein);  ->  always add
                 matcher.MatchForward(true, new CodeMatch(OpCodes.Ldfld, AccessTools.Field(typeof(PlanetData), nameof(PlanetData.waterItemId))), Op.BrFalse);
+                if (matcher.IsInvalid) throw new InvalidOperationException("GenerateVeins: waterItemId check not found");
                 matcher.InsertAndAdvance(new CodeInstruction(OpCodes.Pop));
                 matcher.SetOpcodeAndAdvance(OpCodes.Br);
                 return matcher.InstructionEnumeration();
@@ -96,6 +103,7 @@ namespace GBCompat
                 matcher.MatchForward(false,
                     new CodeMatch(OpCodes.Ldfld, AccessTools.Field(typeof(PowerGeneratorComponent), nameof(PowerGeneratorComponent.catalystPoint))),
                     new CodeMatch(OpCodes.Ldc_I4_1), new CodeMatch(OpCodes.Sub));
+                if (matcher.IsInvalid) throw new InvalidOperationException("GameTick_Gamma: catalystPoint decrement not found");
                 // catalystPoint cost * 10
                 // since 0.10.35 the proliferator level is settled per catalyst item (catalystCount / catalystInc),
                 // so consuming the items 10 times faster also consumes their proliferator points 10 times faster
@@ -111,10 +119,12 @@ namespace GBCompat
                 var matcher = new CodeMatcher(instructions);
                 // inited: goto final gen
                 matcher.MatchForward(false, Op.Br, new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(StarGen), nameof(StarGen.pGas))));
+                if (matcher.IsInvalid) throw new InvalidOperationException("CreateStarPlanets: pGas branch not found");
                 object finalLabel = matcher.Operand;
                 // BirthStar pGas inited, goto core gen; followed by the check for ESpectrType.M
                 matcher.MatchForward(false, Op.Br, new CodeMatch(OpCodes.Ldarg_1),
                     new CodeMatch(OpCodes.Ldfld, AccessTools.Field(typeof(StarData), nameof(StarData.spectr))), Op.BrTrue);
+                if (matcher.IsInvalid) throw new InvalidOperationException("CreateStarPlanets: birth star branch not found");
                 matcher.Operand = finalLabel;
                 // insert ModifyBirthStar call; 0.10.35 added gameDesc to PlanetGen.CreatePlanet
                 matcher.InsertAndAdvance(new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1),
@@ -159,16 +169,19 @@ namespace GBCompat
                 Tabs = new List<UITabButton>();
                 // button slots (x = slot * 70 - 54): 1 item, 2 building, then the tab pages, then enemy drop
                 var index = 2;
-                foreach (TabData tabData in allTabs)
+                if (allTabs != null)
                 {
-                    if (tabData == null) continue;
-                    index = tabData.tabIndex;
-                    GameObject gameObject = Object.Instantiate(TabSystem.GetTabPrefab(), __instance.filterTrans, false);
-                    ((RectTransform)gameObject.transform).anchoredPosition = new Vector2(index * 70 - 54, -72f);
-                    UITabButton component = gameObject.GetComponent<UITabButton>();
-                    Sprite newIcon = Resources.Load<Sprite>(tabData.tabIconPath);
-                    component.Init(newIcon, tabData.tabName, tabData.tabIndex, __instance.OnTypeButtonClick);
-                    Tabs.Add(component);
+                    foreach (TabData tabData in allTabs)
+                    {
+                        if (tabData == null) continue;
+                        if (tabData.tabIndex > index) index = tabData.tabIndex;
+                        GameObject gameObject = Object.Instantiate(TabSystem.GetTabPrefab(), __instance.filterTrans, false);
+                        ((RectTransform)gameObject.transform).anchoredPosition = new Vector2(tabData.tabIndex * 70 - 54, -72f);
+                        UITabButton component = gameObject.GetComponent<UITabButton>();
+                        Sprite newIcon = Resources.Load<Sprite>(tabData.tabIconPath);
+                        component.Init(newIcon, tabData.tabName, tabData.tabIndex, __instance.OnTypeButtonClick);
+                        Tabs.Add(component);
+                    }
                 }
                 // enemy drop button goes after the tab pages
                 __instance.typeButton3.transform.localPosition = new Vector3((index + 1) * 70 - 54, -40, 0);
@@ -182,7 +195,10 @@ namespace GBCompat
                 for (int i = 0; i < times; i++)
                 {
                     matcher.MatchForward(false, new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)14));
-                    matcher.InsertAndAdvance(new CodeInstruction(OpCodes.Ldarg_0))
+                    if (matcher.IsInvalid) throw new InvalidOperationException("UILootFilter RowLength: expected 14 #" + (i + 1));
+                    var labels = new List<Label>(matcher.Labels);
+                    matcher.Labels.Clear();
+                    matcher.InsertAndAdvance(new CodeInstruction(OpCodes.Ldarg_0).WithLabels(labels))
                         .SetInstructionAndAdvance(Transpilers.EmitDelegate<Func<UILootFilter, int>>(filter => filter.currentType == DropType ? 14 : 17));
                 }
                 return matcher.InstructionEnumeration();
@@ -212,6 +228,7 @@ namespace GBCompat
                     new CodeMatch(i => i.opcode == OpCodes.Blt || i.opcode == OpCodes.Blt_S || i.opcode == OpCodes.Bge || i.opcode == OpCodes.Bge_S),
                 };
                 matcher.MatchForward(true, matches);
+                if (matcher.IsInvalid) throw new InvalidOperationException("UILootFilter CurrentType: currentType < 2 pattern not found");
                 do
                 {
                     OpCode opcode = matcher.Opcode;
@@ -231,6 +248,7 @@ namespace GBCompat
             {
                 var matcher = new CodeMatcher(instructions);
                 matcher.MatchForward(false, new CodeMatch(OpCodes.Ldarg_0), new CodeMatch(OpCodes.Ldfld, currentTypeField), new CodeMatch(OpCodes.Ldc_I4_1), Op.Add);
+                if (matcher.IsInvalid) throw new InvalidOperationException("UILootFilter PickPage: currentType + 1 pattern not found");
                 matcher.Advance(1).SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(UILootFilterPatches), nameof(GetPickPage)))
                     .SetAndAdvance(OpCodes.Nop, null).SetAndAdvance(OpCodes.Nop, null);
                 return matcher.InstructionEnumeration();
@@ -242,16 +260,21 @@ namespace GBCompat
             {
                 __instance.contentTrans.sizeDelta = __instance.currentType == DropType ? new Vector2(644f, 414f) : new Vector2(782f, 322f);
                 bool show = !__instance.showDropOnly;
-                foreach (UITabButton uiTabButton in Tabs) uiTabButton.gameObject.SetActive(show);
+                if (Tabs == null) return;
+                foreach (UITabButton uiTabButton in Tabs) if (uiTabButton != null) uiTabButton.gameObject.SetActive(show);
             }
 
             public static IEnumerable<CodeInstruction> UILootFilter_SetMaterialProps_Transpiler(IEnumerable<CodeInstruction> instructions)
             {
                 var matcher = new CodeMatcher(instructions);
                 matcher.MatchForward(false, new CodeMatch(OpCodes.Ldc_I4_8));
+                if (matcher.IsInvalid) throw new InvalidOperationException("UILootFilter SetMaterialProps: row count 8 not found");
                 matcher.SetOpcodeAndAdvance(OpCodes.Ldc_I4_7);
                 matcher.MatchForward(false, new CodeMatch(OpCodes.Ldc_R4, 14f));
-                matcher.InsertAndAdvance(new CodeInstruction(OpCodes.Ldarg_0))
+                if (matcher.IsInvalid) throw new InvalidOperationException("UILootFilter SetMaterialProps: column count 14f not found");
+                var labels = new List<Label>(matcher.Labels);
+                matcher.Labels.Clear();
+                matcher.InsertAndAdvance(new CodeInstruction(OpCodes.Ldarg_0).WithLabels(labels))
                     .SetInstructionAndAdvance(Transpilers.EmitDelegate<Func<UILootFilter, float>>(filter => filter.currentType == DropType ? 14f : 17f));
                 return matcher.InstructionEnumeration();
             }
@@ -329,6 +352,7 @@ namespace GBCompat
         [HarmonyPatch(typeof(global::ProjectGenesis.Utils.JsonDataUtils), nameof(global::ProjectGenesis.Utils.JsonDataUtils.ImportJson)), HarmonyPostfix]
         static void JsonDataUtils_ImportJson_Postfix(int[] tableID)
         {
+            if (tableID == null || tableID.Length < 2) return;
             // 0.10.35: the dark fog graviton lens sits next to the graviton lens in vanilla, where GenesisBook has other protos;
             // move it below the dark fog items (grid 4717 on GenesisBook's second tab)
             int lensGrid = (tableID[1] - 4) * 1000 + 4717;

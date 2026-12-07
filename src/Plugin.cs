@@ -20,7 +20,7 @@ namespace GBCompat
     [BepInPlugin(Guid, "BUG_GBCompat", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "aaa.bug.dsp.gbcompat", Version = "1.0.3";
+        public const string Guid = "aaa.bug.dsp.gbcompat", Version = "1.0.4";
         internal static ManualLogSource Log;
 
         void Awake()
@@ -29,6 +29,11 @@ namespace GBCompat
             foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
                 if (IsGenesisBook(assembly)) { Log.LogError("GenesisBook was loaded before BUG_GBCompat, so its patches are already in place; nothing changed"); return; }
             AppDomain.CurrentDomain.AssemblyLoad += OnAssemblyLoad;
+        }
+
+        void OnDestroy()
+        {
+            AppDomain.CurrentDomain.AssemblyLoad -= OnAssemblyLoad;
         }
 
         static void OnAssemblyLoad(object sender, AssemblyLoadEventArgs e)

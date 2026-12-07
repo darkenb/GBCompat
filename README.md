@@ -27,7 +27,7 @@ Game version 0.10.35 changed several game methods that GenesisBook 3.2.3 patches
 ## Compatibility
 
 - Requires GenesisBook 3.2.3 and its own dependencies.
-- Works with Galactic Scale: GenesisBook 3.2.3's Galactic Scale support already works with Galactic Scale 2.80.7, so nothing there is changed.
+- Works with Galactic Scale (tested up to 2.81.6; GenesisBook 3.2.3's optional `OnPlanetDataSet7Prefix` lookup logs a harmless warning on 2.81.6 because Galactic Scale removed that helper).
 - This mod has to load before GenesisBook to put its fixes in place. It does this through its plugin ID; if another mod makes GenesisBook load first, the BepInEx log says so and nothing is changed.
 
 ## Licence
