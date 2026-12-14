@@ -337,16 +337,6 @@ namespace GBCompat
             return player != null && player.controller != null && player.controller.actionBuild != null;
         }
 
-        /// <summary>GenesisBook's PostAddDataAction rebuilds the starmap instancing manager while the main menu demo may already run;
-        /// the old one is freed, but the demo's SectorModel keeps it, so the next Dark Fog unit built there throws in
-        /// RegisterModelIndex. Hand the new manager to the running sector; its renderers are created on demand.</summary>
-        [HarmonyPatch(typeof(GameMain), "CreateStarmapGPUInstancing"), HarmonyPostfix]
-        static void GameMain_CreateStarmapGPUInstancing_Postfix()
-        {
-            SectorModel model = GameMain.data?.spaceSector?.model;
-            if (model != null && model.starmapgpuiManager != null) model.starmapgpuiManager = GameMain.starmapgpuiManager;
-        }
-
         const int DarkFogGravitonLensItem = 1211, DarkFogGravitonLensRecipe = 162, AccumulatorFull = 2207;
 
         [HarmonyPatch(typeof(global::ProjectGenesis.Utils.JsonDataUtils), nameof(global::ProjectGenesis.Utils.JsonDataUtils.ImportJson)), HarmonyPostfix]
@@ -359,6 +349,20 @@ namespace GBCompat
             if (LDB.items.Exist(DarkFogGravitonLensItem)) LDB.items.Select(DarkFogGravitonLensItem).GridIndex = lensGrid;
             if (LDB.recipes.Exist(DarkFogGravitonLensRecipe)) LDB.recipes.Select(DarkFogGravitonLensRecipe).GridIndex = lensGrid;
             if (LDB.items.Exist(AccumulatorFull)) LDB.items.Select(AccumulatorFull).GridIndex = 2115;
+        }
+    }
+
+    /// <summary>Ours, not in 3.2.4 and not in Astral's GenesisBook bridge: applied in both cases</summary>
+    internal static class Always
+    {
+        /// <summary>GenesisBook's PostAddDataAction rebuilds the starmap instancing manager while the main menu demo may already run;
+        /// the old one is freed, but the demo's SectorModel keeps it, so the next Dark Fog unit built there throws in
+        /// RegisterModelIndex. Hand the new manager to the running sector; its renderers are created on demand.</summary>
+        [HarmonyPatch(typeof(GameMain), "CreateStarmapGPUInstancing"), HarmonyPostfix]
+        static void GameMain_CreateStarmapGPUInstancing_Postfix()
+        {
+            SectorModel model = GameMain.data?.spaceSector?.model;
+            if (model != null && model.starmapgpuiManager != null) model.starmapgpuiManager = GameMain.starmapgpuiManager;
         }
     }
 }

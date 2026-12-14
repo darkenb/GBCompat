@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.7
+
+- Removed the SetPlanetTheme workaround for Galactic Scale 2.81.7. Galactic Scale 2.81.8 restores the public hook used by GenesisBook.
+
+## 1.0.6
+
+- Fixed an ambiguous SetPlanetTheme lookup at GenesisBook startup with Galactic Scale 2.81.7. The fix also runs when the Astral bridge is active.
+
+## 1.0.5
+
+- Works with Astral: Astral brings its own GenesisBook 3.2.3 fixes. When it is installed, this mod only adds its main menu fix, so the two no longer patch the same methods twice. This fixed Astral's item filter patch, which failed to load next to this mod (`Failed to patch UILootFilter::_OnUpdate`).
+
 ## 1.0.4
 
 - Hardened transpilers in `Upstream`: use long-form `OpCodes.Br` (instead of `OpCodes.Br_S`) while preserving branch labels in `RemoveVeinPositionBias`, move branch labels onto the inserted `ldarg.0` in `UILootFilter` `RowLength` and `SetMaterialProps`, and fail fast with explicit `InvalidOperationException` when expected IL patterns (`IsValid`) are missing.

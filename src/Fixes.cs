@@ -24,6 +24,17 @@ namespace GBCompat
                 return;
             }
             var harmony = new Harmony(Plugin.Guid);
+            harmony.PatchAll(typeof(Always));
+            // Astral's bridge (loaded by its preloader, so its handler for this assembly ran first) redirects GenesisBook's
+            // vein, birth star, item filter and gamma patches to its own 3.2.4-based copies and has the other fixes too.
+            // Ours on top would be dead redirects plus a second currentType transpiler on UILootFilter._OnUpdate, which made
+            // Astral's own one fail to match.
+            if (AstralBridgeActive())
+            {
+                Replaced = 0;
+                Plugin.Log.LogInfo($"GenesisBook {version}: Astral's GenesisBook bridge is active and has these fixes, skipping duplicate game patches");
+                return;
+            }
             try
             {
                 int replaced = RedirectAll(harmony, genesis, typeof(Upstream));
@@ -40,6 +51,10 @@ namespace GBCompat
                 Redirects.Clear();
             }
         }
+
+        static bool AstralBridgeActive() =>
+            AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "Astral.GenesisBridge")
+                ?.GetType("Astral.GenesisBridge.BridgeBootstrap")?.GetField("Active")?.GetValue(null) is true;
 
         /// <summary>Each public static method of a class nested in <paramref name="replacements"/> takes over the GenesisBook
         /// method with the same class name, method name and parameters</summary>

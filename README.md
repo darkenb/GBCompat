@@ -27,7 +27,8 @@ Game version 0.10.35 changed several game methods that GenesisBook 3.2.3 patches
 ## Compatibility
 
 - Requires GenesisBook 3.2.3 and its own dependencies.
-- Works with Galactic Scale (tested up to 2.81.6; GenesisBook 3.2.3's optional `OnPlanetDataSet7Prefix` lookup logs a harmless warning on 2.81.6 because Galactic Scale removed that helper).
+- Galactic Scale 2.81.8 restores the planet theme hook used by GenesisBook 3.2.3. Upgrade Galactic Scale before using this release if you are on 2.81.7.
+- Works with Astral. Astral has its own copy of these GenesisBook fixes, so with Astral installed this mod keeps the main menu fix and skips the duplicate game patches.
 - This mod has to load before GenesisBook to put its fixes in place. It does this through its plugin ID; if another mod makes GenesisBook load first, the BepInEx log says so and nothing is changed.
 
 ## Licence
